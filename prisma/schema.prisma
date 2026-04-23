@@ -1,0 +1,109 @@
+// prisma/schema.prisma
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id        String     @id @default(cuid())
+  email     String     @unique
+  password  String
+  name      String?
+  company   String?
+  logo      String?    // URL del logo
+  plan      Plan       @default(FREE)
+  stripeId  String?    @unique
+  mpCustomerId String?  @unique
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  proposals      Proposal[]
+  paymentHistory PaymentHistory[]
+
+  @@index([email])
+}
+
+enum Plan {
+  FREE
+  PRO
+  ENTERPRISE
+}
+
+model Proposal {
+  id        String     @id @default(cuid())
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  title     String
+  clientName String
+  clientEmail String?
+  clientCompany String?
+  clientPhone String?
+  
+  items     ProposalItem[]
+  
+  notes     String?
+  terms     String?
+  
+  template  String     @default("professional") // professional, modern, minimal, colorful, corporate
+  color     String     @default("#1e40af")
+  
+  status    ProposalStatus @default(DRAFT)
+  total     Float      @default(0)
+  
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@index([userId])
+  @@index([status])
+}
+
+enum ProposalStatus {
+  DRAFT
+  SENT
+  VIEWED
+  ACCEPTED
+  REJECTED
+}
+
+model ProposalItem {
+  id        String     @id @default(cuid())
+  proposalId String
+  proposal  Proposal   @relation(fields: [proposalId], references: [id], onDelete: Cascade)
+  
+  concept   String
+  quantity  Float
+  unitPrice Float
+  subtotal  Float
+
+  @@index([proposalId])
+}
+
+model PaymentHistory {
+  id        String     @id @default(cuid())
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  
+  amount    Float
+  currency  String     @default("MXN")
+  provider  String     // "stripe" or "mercadopago"
+  transactionId String  @unique
+  status    PaymentStatus
+  
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@index([userId])
+  @@index([status])
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
